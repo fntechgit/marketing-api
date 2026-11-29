@@ -1,0 +1,55 @@
+name: Dependency Audit
+
+on:
+  pull_request:
+    branches: [ "master" ]
+  schedule:
+    - cron: '0 6 * * 1' # Mondays at 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # Blocks a pull request that adds a dependency, or updates one to a version,
+  # with a known vulnerability of high or critical severity.
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@v5.0.1
+        with:
+          fail-on-severity: high
+          # The default covers runtime dependencies only.
+          fail-on-scopes: runtime, development, unknown
+
+  # Audits the dependencies the Docker image installs. pip-audit installs
+  # requirements.txt into a temporary virtual environment, as the Dockerfile's
+  # "pip install -r requirements.txt" does, so any transitive dependency that
+  # requirements.txt does not pin is audited too.
+  #
+  # The audit only reports for now: master still has advisories that predate this
+  # workflow, so a blocking audit would fail every pull request. Remove the
+  # "continue-on-error" line once those advisories are patched or accepted.
+  # pip-audit has no severity filter: once blocking, it fails on an advisory of
+  # any severity. Accept one with "--ignore-vuln <ID>".
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # mysqlclient builds from source when pip-audit installs requirements.txt.
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y default-libmysqlclient-dev pkg-config
+      - name: Install pip-audit
+        run: python -m pip install pip-audit
+      - name: pip audit
+        continue-on-error: true
+        run: pip-audit --requirement requirements.txt --progress-spinner off

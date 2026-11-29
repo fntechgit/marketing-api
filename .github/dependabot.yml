@@ -1,0 +1,38 @@
+# Dependabot version updates.
+#
+# Update pull requests are opened on the first day of each month, so they are ready
+# for the monthly patch cycle. Minor and patch updates of pip packages are grouped
+# into one pull request; a major update gets its own pull request.
+#
+# The pip ecosystem covers requirements.txt, the dependencies the Docker image
+# installs.
+#
+# The docker ecosystem covers the base images in the Dockerfile. For the Python
+# image it proposes patch versions only: moving to a new Python minor version is a
+# runtime upgrade, not a patch.
+#
+# Security alerts do not depend on this file: they are a repository setting.
+version: 2
+updates:
+  - package-ecosystem: "pip"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 5
+    groups:
+      pip-minor-and-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    ignore:
+      - dependency-name: "python"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
