@@ -11,21 +11,6 @@ permissions:
   contents: read
 
 jobs:
-  # Blocks a pull request that adds a dependency, or updates one to a version,
-  # with a known vulnerability of high or critical severity.
-  dependency-review:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out repository code
-        uses: actions/checkout@v4
-      - name: Review dependency changes
-        uses: actions/dependency-review-action@v5.0.1
-        with:
-          fail-on-severity: high
-          # The default covers runtime dependencies only.
-          fail-on-scopes: runtime, development, unknown
-
   # Audits the dependencies the Docker image installs. pip-audit installs
   # requirements.txt into a temporary virtual environment, as the Dockerfile's
   # "pip install -r requirements.txt" does, so any transitive dependency that
@@ -36,6 +21,10 @@ jobs:
   # "continue-on-error" line once those advisories are patched or accepted.
   # pip-audit has no severity filter: once blocking, it fails on an advisory of
   # any severity. Accept one with "--ignore-vuln <ID>".
+  #
+  # There is no dependency review job: the dependency review action reads the
+  # dependency graph, which GitHub does not serve for this repository (the action
+  # fails with "Forbidden"), so the job would fail on every pull request.
   audit:
     runs-on: ubuntu-latest
     steps:
