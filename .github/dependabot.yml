@@ -1,8 +1,9 @@
 # Dependabot version updates.
 #
 # Update pull requests are opened on the first day of each month, so they are ready
-# for the monthly patch cycle. Minor and patch updates of pip packages are grouped
-# into one pull request; a major update gets its own pull request.
+# for the monthly patch cycle. Packages that must move together have a group of
+# their own (see groups below). The other minor and patch updates of pip packages
+# are grouped into one pull request; any other update gets its own pull request.
 #
 # The pip ecosystem covers requirements.txt, the dependencies the Docker image
 # installs.
@@ -11,7 +12,8 @@
 # image it proposes patch versions only: moving to a new Python minor version is a
 # runtime upgrade, not a patch.
 #
-# Security alerts do not depend on this file: they are a repository setting.
+# Security alerts and security updates are repository settings. This file only
+# decides how the security update pull requests are grouped (the security group).
 version: 2
 updates:
   - package-ecosystem: "pip"
@@ -19,13 +21,83 @@ updates:
     schedule:
       interval: "monthly"
     open-pull-requests-limit: 5
+    ignore:
+      # A new Django major is a planned upgrade, not a monthly patch. Ignoring it also
+      # lets the django group propose the latest release of the current major.
+      - dependency-name: "django"
+        update-types:
+          - "version-update:semver-major"
+      # Every botocore release requires python-dateutil < 3.
+      - dependency-name: "python-dateutil"
+        update-types:
+          - "version-update:semver-major"
     groups:
+      # Families of packages that must move together: with every requirement pinned,
+      # updating one of them alone fails to install. A package goes to the first group
+      # it matches, so the families come before pip-minor-and-patch.
+      django:
+        patterns:
+          - "django"
+          - "django-*"
+          - "djangorestframework*"
+          - "drf-*"
+          - "asgiref"
+        update-types:
+          - "minor"
+          - "patch"
+      opentelemetry:
+        patterns:
+          - "opentelemetry-*"
+      celery:
+        patterns:
+          - "celery"
+          - "kombu"
+          - "billiard"
+          - "vine"
+          - "amqp"
+          - "click"
+          - "click-*"
+      deepdiff:
+        patterns:
+          - "deepdiff"
+          - "orderly-set"
+      aws:
+        patterns:
+          - "boto3"
+          - "botocore"
+          - "s3transfer"
       pip-minor-and-patch:
         patterns:
           - "*"
         update-types:
           - "minor"
           - "patch"
+      # Security updates of the packages outside the families, in one pull request.
+      # A family member still gets its own security pull request, which may not
+      # install until the family's group is merged.
+      security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "django"
+          - "django-*"
+          - "djangorestframework*"
+          - "drf-*"
+          - "asgiref"
+          - "opentelemetry-*"
+          - "celery"
+          - "kombu"
+          - "billiard"
+          - "vine"
+          - "amqp"
+          - "click"
+          - "click-*"
+          - "deepdiff"
+          - "orderly-set"
+          - "boto3"
+          - "botocore"
+          - "s3transfer"
 
   - package-ecosystem: "docker"
     directory: "/"
