@@ -72,7 +72,7 @@ python-magic==0.4.27
 python-swiftclient==4.9.0
 pytz==2025.2
 PyYAML==6.0.3
-redis==7.1.0
+redis==8.2.0
 referencing==0.37.0
 requests-oauthlib==2.0.0
 requests==2.32.3
