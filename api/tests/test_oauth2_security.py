@@ -174,6 +174,8 @@ class OAuth2SecurityTest(APITestCase):
 
         # The IDP could not say whether the token is valid: 503, so the caller retries instead of signing out.
         self.assertEqual(response.status_code, 503)
+        # base-api-utils' default wait: this service does not set OAUTH2.IDP.UNAVAILABLE_RETRY_AFTER.
+        self.assertEqual(response['Retry-After'], '5')
         self.assertIn('oauth2', logged, 'the failed introspection was not logged at all')
         self._assert_no_token_in(logged)
 
