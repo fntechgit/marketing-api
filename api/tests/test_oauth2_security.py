@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import json
 import logging
 import os
@@ -150,7 +151,8 @@ class OAuth2SecurityTest(APITestCase):
     def test_a_request_without_a_token_is_refused(self):
         response = self.client.post('/api/v1/config-values')
 
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response['WWW-Authenticate'], 'Bearer')
 
     def test_a_token_the_idp_refuses_is_refused_and_not_logged(self):
         # OpenStackID writes the refused token into error_description.
@@ -158,7 +160,8 @@ class OAuth2SecurityTest(APITestCase):
 
         response, _, logged = self._call('post', '/api/v1/config-values', MagicMock(return_value=refused))
 
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response['WWW-Authenticate'], 'Bearer')
         self._assert_no_token_in(logged)
 
     def test_an_unreachable_idp_refuses_the_request_and_logs_no_part_of_the_token(self):
@@ -169,7 +172,10 @@ class OAuth2SecurityTest(APITestCase):
 
         response, _, logged = self._call('post', '/api/v1/config-values', unreachable)
 
-        self.assertEqual(response.status_code, 403)
+        # The IDP could not say whether the token is valid: 503, so the caller retries instead of signing out.
+        self.assertEqual(response.status_code, 503)
+        # base-api-utils' default wait: this service does not set OAUTH2.IDP.UNAVAILABLE_RETRY_AFTER.
+        self.assertEqual(response['Retry-After'], '5')
         self.assertIn('oauth2', logged, 'the failed introspection was not logged at all')
         self._assert_no_token_in(logged)
 
@@ -183,9 +189,8 @@ class OAuth2SecurityTest(APITestCase):
 class TokenInfoCacheTest(APITestCase):
     """The token info is kept in the cache (Redis) for 30 seconds, not for the token's whole lifetime."""
 
-    # OAuth2Authentication reads the Authorization header as bytes (DRF's get_authorization_header),
-    # and the token info is cached under the token as read.
-    CACHE_KEY = TOKEN.encode()
+    # The token info is cached under a SHA-256 hash of the token, never under the token itself.
+    CACHE_KEY = 'oauth2:token_info:' + hashlib.sha256(TOKEN.encode()).hexdigest()
 
     def setUp(self):
         env = patch.dict(os.environ, {'ENV': 'local'})

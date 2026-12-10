@@ -52,6 +52,7 @@ import logging
 logging.getLogger('urllib3').setLevel(logging.DEBUG)
 from django.conf import settings
 from base_api_utils.security.access_token_service import AccessTokenService
+from base_api_utils.security.exceptions import IdentityProviderUnavailable, InvalidAccessToken
 
 idp = HTTPServer(('127.0.0.1', 0), IDP)
 threading.Thread(target=idp.serve_forever, daemon=True).start()
@@ -65,9 +66,15 @@ with patch('base_api_utils.security.access_token_service.cache') as cache:
     for port, token in ((idp.server_port, ACCEPTED), (idp.server_port, REFUSED), (closed_port, ACCEPTED)):
         settings.OAUTH2['IDP'].update(BASE_URL=f'http://127.0.0.1:{port}',
                                       INTROSPECTION_ENDPOINT='oauth2/token/introspection')
-        # validate() returns (user, token info), (None, the IDP's error) or None when the IDP is unreachable.
-        result = AccessTokenService().validate(token)
-        outcome = 'unreachable' if result is None else 'accepted' if result[0] is not None else 'refused'
+        # validate() returns (user, token info), raises InvalidAccessToken when the IDP refuses the
+        # token and IdentityProviderUnavailable when the IDP cannot be reached.
+        try:
+            AccessTokenService().validate(token)
+            outcome = 'accepted'
+        except InvalidAccessToken:
+            outcome = 'refused'
+        except IdentityProviderUnavailable:
+            outcome = 'unreachable'
         print('OUTCOME', outcome)
 sys.stdout.flush()
 '''
